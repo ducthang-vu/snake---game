@@ -285,6 +285,7 @@ function resetAll() {
         recordBest(game.score)
     }
 
+    $('#pause-btn').removeClass('resume').text('Pause')   // a game paused before the restart must not leave "Resume"
     $('#score-display').text(0)
     c.clearRect(0, 0, canvas.width, canvas.height)
 }
