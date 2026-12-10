@@ -1,6 +1,3 @@
-console.log('main.js is working')
-console.log($)
-
 /********************
 * GLOBAL VARIABLES  *
 ********************/
@@ -13,6 +10,8 @@ const c = canvas.getContext('2d')
 
 let game = null          // the current Game, or null before the first Play
 let mouseListener = null // the click handler currently on the canvas
+const BEST_SCORE_KEY = 'snake-best-score'
+let bestScore = loadBest() // the best score, kept across visits when storage allows
 
 
 /************************
@@ -164,19 +163,29 @@ class Game {
 
     scheduleFood() {
         const createFood = () => {
-            do {
-                var nextFood = Coord.createRandom()
-            }  while (this.snake.isIncluded(nextFood))
-
-            this.food = nextFood
             this.foodTimerId = null
+            const freeCells = this.freeCells()
+            if (freeCells.length == 0) return   // the snake fills the board: no apple can appear
+            this.food = freeCells[Math.random() * freeCells.length | 0]
         }
 
         this.foodDueAt = Date.now() + this.foodWaitLeft
         this.foodTimerId = setTimeout(createFood, this.foodWaitLeft)
     }
 
+    freeCells() {
+        const cells = []
+        for (let x = 0; x < canvas.width; x++) {
+            for (let y = 0; y < canvas.height; y++) {
+                const cell = new Coord(x, y)
+                if (!this.snake.isIncluded(cell)) cells.push(cell)
+            }
+        }
+        return cells
+    }
+
     printFood() {
+        if (!(this.food instanceof Coord)) return   // no apple on the board, or one waiting to respawn
         c.fillStyle = '#00FF00'    //green
         c.fillRect(this.food.x, this.food.y, 1, 1)
     }
@@ -231,6 +240,7 @@ class Game {
         this.over = true
         $("#pause-btn").css("visibility", "hidden")  // a finished game has nothing to pause
         this.stopCycles() 
+        recordBest(this.score)
         audio_defeat.play()
     }
 
@@ -245,14 +255,35 @@ class Game {
 }
 
 
-function resetAll() {
+function loadBest() {
     try {
+        return parseInt(localStorage.getItem(BEST_SCORE_KEY)) || 0
+    } catch {   // storage may be unavailable (blocked, or private browsing)
+        return 0
+    }
+}
+
+
+function showBest() {
+    if (bestScore) $('#best-display').text(bestScore)
+}
+
+
+function recordBest(score) {
+    if (score <= bestScore) return
+    bestScore = score
+    try {
+        localStorage.setItem(BEST_SCORE_KEY, score)
+    } catch {}  // without storage the best score lasts only until the page is closed
+    showBest()
+}
+
+
+function resetAll() {
+    if (game) {
         game.stopCycles()
-        if (game.score > (resetAll.currentBest || 0)) resetAll.currentBest = game.score
-
-    } catch {}  //  if no game is active, do nothing
-
-    if (resetAll.currentBest) $('#best-display').text(resetAll.currentBest)
+        recordBest(game.score)
+    }
 
     $('#score-display').text(0)
     c.clearRect(0, 0, canvas.width, canvas.height)
@@ -325,6 +356,7 @@ function activateMainMenu(btnInfo, btnOptions, btnClose) {
 * MAIN SCRITP *
 **************/
 activateMainMenu($('#info-btn'), $('#options-btn'), $('#close-menu-btn'))
+showBest()
 $('#pause-btn').click(activatePauseBtn)
 $('#volume-btn').click(switchVolume) 
 
