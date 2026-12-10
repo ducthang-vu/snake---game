@@ -77,15 +77,20 @@ class Snake {
     }
 
     moveSnake(food=0) {
-        if (this.isIncluded(this.head.go(this.nextMove))) return -1  //player loses
+        const nextHead = this.head.go(this.nextMove)
+        const eats = food instanceof Coord && nextHead.isEqual(food)
+
+        // Unless the snake eats, its last segment leaves its cell on this same move,
+        // so the head may enter that cell: only the rest of the body is in the way.
+        const body = eats ? this.tail : this.tail.slice(0, -1)
+        if (body.some(x => x.isEqual(nextHead))) return -1  //player loses
 
         this.tail.unshift(this.head)
-        this.head = this.head.go(this.nextMove)
+        this.head = nextHead
 
-        if (food == 0 || food == 1 || !this.head.isEqual(food)) {   
-            this.tail.pop()
-            return 0    
-        } else return 1     
+        if (eats) return 1
+        this.tail.pop()
+        return 0
     }
 
     printSnake() {
